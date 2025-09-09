@@ -1,0 +1,192 @@
+SOURCE CODE:
+package java_assignment;
+
+import java.util.*;
+
+//-------------------- Base Product --------------------
+abstract class Product {
+ private int id;
+ private String name;
+ private double basePrice;
+ private int stockQty;
+ private double discountRate; 
+ 
+ public Product(int id, String name, double basePrice, int stockQty) {
+     this.id = id;
+     this.name = name;
+     this.basePrice = basePrice;
+     this.stockQty = stockQty;
+     this.discountRate = 0.0;
+ }
+ 
+ public void addStock(int qty) {
+     if (qty > 0) stockQty += qty;
+ }
+ 
+ public boolean reduceStock(int qty) {
+     if (qty <= stockQty) {
+         stockQty -= qty;
+         return true;
+     }
+     return false;
+ }
+ 
+ public double priceAfterDiscount(double discountPercent) {
+     return basePrice * (1 - discountPercent / 100);
+ }
+ 
+ public double priceAfterDiscount(String couponCode) {
+     if (couponCode.equalsIgnoreCase("NEW10")) return basePrice * 0.9;
+     if (couponCode.equalsIgnoreCase("FEST20")) return basePrice * 0.8;
+     return basePrice;
+ }
+ 
+ public abstract double calculateFinalPrice(int qty);
+
+ public int getId() { return id; }
+ public String getName() { return name; }
+ public double getBasePrice() { return basePrice; }
+ public int getStockQty() { return stockQty; }
+ public void setDiscountRate(double discountRate) { this.discountRate = discountRate; }
+ public double getDiscountRate() { return discountRate; }
+}
+
+//-------------------- Electronics --------------------
+class Electronics extends Product {
+ private int warrantyMonths;
+ private double gstRate;
+ private String brand;
+ private String category;
+
+ public Electronics(int id, String name, double basePrice, int stockQty,
+                    int warrantyMonths, double gstRate, String brand, String category) {
+     super(id, name, basePrice, stockQty);
+     this.warrantyMonths = warrantyMonths;
+     this.gstRate = gstRate;
+     this.brand = brand;
+     this.category = category;
+ }
+
+ @Override
+ public double calculateFinalPrice(int qty) {
+     double price = getBasePrice() * qty;
+     price = price * (1 - getDiscountRate() / 100);
+     price += price * (gstRate / 100);
+     return price;
+ }
+
+
+ public double calculateFinalPrice(int qty, int extraWarrantyMonths) {
+     double base = calculateFinalPrice(qty);
+     return base + (extraWarrantyMonths * 200); // ₹200 per extra month
+ }
+}
+
+//-------------------- Grocery --------------------
+class Grocery extends Product {
+ private String expiryDate;
+ private String unitType;
+ private boolean perishable;
+ private double gstRate;
+
+ public Grocery(int id, String name, double basePrice, int stockQty,
+                String expiryDate, String unitType, boolean perishable, double gstRate) {
+     super(id, name, basePrice, stockQty);
+     this.expiryDate = expiryDate;
+     this.unitType = unitType;
+     this.perishable = perishable;
+     this.gstRate = gstRate;
+ }
+
+ @Override
+ public double calculateFinalPrice(int qty) {
+     double price = getBasePrice() * qty;
+     if (perishable) price *= 0.95; 
+     price += price * (gstRate / 100);
+     return price;
+ }
+}
+
+//-------------------- Inventory Manager --------------------
+class InventoryManager {
+ private List<Product> productList = new ArrayList<>();
+ private double dailySales = 0.0;
+ private int lowStockThreshold = 5;
+
+ public void addProduct(Product p) {
+     productList.add(p);
+ }
+
+ public void removeProduct(int id) {
+     productList.removeIf(p -> p.getId() == id);
+ }
+
+ public void updateStock(int id, int qty) {
+     for (Product p : productList) {
+         if (p.getId() == id) {
+             p.addStock(qty);
+         }
+     }
+ }
+
+ public void generateBill(Map<Integer, Integer> cart) {
+     double total = 0.0;
+     System.out.println("----------- BILL -----------");
+     for (Map.Entry<Integer, Integer> entry : cart.entrySet()) {
+         int id = entry.getKey();
+         int qty = entry.getValue();
+
+         for (Product p : productList) {
+             if (p.getId() == id && p.reduceStock(qty)) {
+                 double itemTotal = p.calculateFinalPrice(qty);
+                 total += itemTotal;
+                 System.out.println(p.getName() + " x" + qty + " = " + itemTotal);
+             }
+         }
+     }
+     System.out.println("TOTAL: " + total);
+     System.out.println("----------------------------");
+     dailySales += total;
+ }
+
+ public void showLowStockReport() {
+     System.out.println("----- Low Stock Report -----");
+     for (Product p : productList) {
+         if (p.getStockQty() <= lowStockThreshold) {
+             System.out.println(p.getName() + " stock: " + p.getStockQty());
+         }
+     }
+ }
+
+ public void showDailySalesReport() {
+     System.out.println("Today's Sales: " + dailySales);
+ }
+}
+
+//-------------------- Main --------------------
+public class POSAppMain {
+ public static void main(String[] args) {
+     InventoryManager manager = new InventoryManager();
+
+     
+     Electronics laptop = new Electronics(1, "Laptop", 50000, 10,
+             24, 18, "Dell", "Computers");
+     Grocery rice = new Grocery(2, "Rice", 60, 50,
+             "2025-12-31", "kg", true, 5);
+
+     manager.addProduct(laptop);
+     manager.addProduct(rice);
+
+    
+     Map<Integer, Integer> cart = new HashMap<>();
+     cart.put(1, 1); 
+     cart.put(2, 10); 
+
+     
+     manager.generateBill(cart);
+
+     
+     manager.showLowStockReport();
+     manager.showDailySalesReport();
+ }
+}
